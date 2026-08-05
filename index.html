@@ -185,6 +185,14 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s ease;
+  }
+
+  .avatar-wrap:hover .avatar-remove {
+    opacity: 1;
+    visibility: visible;
   }
 
   .avatar-remove:hover { background: var(--blood-bright); }
