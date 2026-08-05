@@ -136,6 +136,59 @@
     box-shadow: 0 2px 0 rgba(0,0,0,0.25);
   }
 
+  .avatar-wrap {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    border: 2px solid var(--brass);
+    background: var(--stone-raised);
+  }
+
+  .avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cinzel', serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--brass-bright);
+  }
+
+  .avatar-wrap:hover .avatar {
+    border-color: var(--brass-bright);
+    filter: brightness(0.85);
+  }
+
+  .avatar-remove {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--blood);
+    color: var(--parchment);
+    font-size: 0.65rem;
+    line-height: 1;
+    border: 1.5px solid var(--parchment);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .avatar-remove:hover { background: var(--blood-bright); }
+
   .entry-main {
     flex: 1;
     min-width: 0;
@@ -258,6 +311,7 @@
   @media (max-width: 420px) {
     .entry { flex-wrap: wrap; }
     .counter { margin-left: auto; }
+    .avatar-wrap { order: -1; }
   }
 </style>
 </head>
@@ -278,7 +332,7 @@
     <p>No names in the ledger yet. Add your first party member above.</p>
   </div>
 
-  <footer>tap − or + to log a kill · click a name to rename it</footer>
+  <footer>tap − or + to log a kill · click a name to rename it · click the circle to add a portrait</footer>
 </div>
 
 <script>
@@ -361,6 +415,10 @@ function renderTally(count) {
   return html;
 }
 
+function initials(name) {
+  return (name.trim()[0] || '?').toUpperCase();
+}
+
 function render() {
   const roster = document.getElementById('roster');
   const emptyState = document.getElementById('emptyState');
@@ -374,6 +432,13 @@ function render() {
 
   roster.innerHTML = members.map(m => `
     <div class="entry" data-id="${m.id}">
+      <div class="avatar-wrap" data-id="${m.id}" title="Click to add or change portrait">
+        ${m.image
+          ? `<img class="avatar" src="${m.image}" alt="${escapeHtml(m.name)} portrait">`
+          : `<div class="avatar avatar-placeholder">${escapeHtml(initials(m.name))}</div>`}
+        ${m.image ? `<div class="avatar-remove" data-id="${m.id}" title="Remove portrait">✕</div>` : ''}
+        <input type="file" accept="image/*" class="avatar-input" data-id="${m.id}" hidden>
+      </div>
       <div class="entry-main">
         <div class="name-row">
           <span class="name" contenteditable="true" spellcheck="false" data-id="${m.id}">${escapeHtml(m.name)}</span>
@@ -398,12 +463,67 @@ function render() {
       if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
     });
   });
+  roster.querySelectorAll('.avatar-wrap').forEach(wrap => {
+    wrap.addEventListener('click', () => {
+      roster.querySelector(`.avatar-input[data-id="${wrap.dataset.id}"]`).click();
+    });
+  });
+  roster.querySelectorAll('.avatar-input').forEach(input => {
+    input.addEventListener('change', e => handleImageUpload(e, input.dataset.id));
+  });
+  roster.querySelectorAll('.avatar-remove').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      removeImage(btn.dataset.id);
+    });
+  });
 }
 
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
   return div.innerHTML;
+}
+
+function handleImageUpload(e, id) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const img = new Image();
+    img.onload = () => {
+      // Crop to a centered square, then downscale to a small thumbnail so we
+      // don't bloat the shared database with full-size photos.
+      const size = 120;
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      const m = members.find(m => m.id === id);
+      if (!m) return;
+      m.image = dataUrl;
+      saveMembers();
+      render();
+    };
+    img.src = evt.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeImage(id) {
+  const m = members.find(m => m.id === id);
+  if (!m) return;
+  delete m.image;
+  saveMembers();
+  render();
 }
 
 function changeKills(id, delta) {
