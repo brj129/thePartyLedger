@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
 <style>
   :root {
     --stone: #17140f;
@@ -300,16 +301,33 @@ function uid() {
   return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-// Live sync: fires immediately with current data, then again on every change
-// from anyone viewing the page (any device, anywhere).
-membersRef.on('value', snapshot => {
-  const data = snapshot.val();
-  members = data ? Object.values(data) : [];
-  render();
-}, error => {
-  console.error('Firebase read failed', error);
+function attachListener() {
+  // Live sync: fires immediately with current data, then again on every change
+  // from anyone viewing the page (any device, anywhere).
+  membersRef.on('value', snapshot => {
+    const data = snapshot.val();
+    members = data ? Object.values(data) : [];
+    render();
+  }, error => {
+    console.error('Firebase read failed', error);
+    document.getElementById('roster').innerHTML =
+      '<div class="empty-state"><p>Could not connect to the shared ledger. Check your connection and reload.</p></div>';
+  });
+}
+
+// The database rules require a signed-in user (even an anonymous one) before
+// allowing any read or write, so we quietly sign each visitor in first.
+document.getElementById('roster').innerHTML =
+  '<div class="empty-state"><p>Connecting to the ledger…</p></div>';
+
+firebase.auth().signInAnonymously().catch(error => {
+  console.error('Anonymous sign-in failed', error);
   document.getElementById('roster').innerHTML =
-    '<div class="empty-state"><p>Could not connect to the shared ledger. Check your connection and reload.</p></div>';
+    '<div class="empty-state"><p>Could not connect. Check your connection and reload.</p></div>';
+});
+
+firebase.auth().onAuthStateChanged(user => {
+  if (user) attachListener();
 });
 
 function saveMembers() {
