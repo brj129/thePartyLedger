@@ -259,6 +259,59 @@
     align-self: center;
   }
 
+  .crit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed rgba(43,36,25,0.18);
+  }
+
+  .crit-label {
+    font-style: italic;
+    font-size: 0.85rem;
+    color: var(--brass);
+    filter: brightness(0.85);
+    white-space: nowrap;
+  }
+
+  .crit-counter {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .crit-counter button {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--brass);
+    background: transparent;
+    color: var(--brass);
+    filter: brightness(0.85);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .crit-counter button:hover { background: rgba(185,138,61,0.12); }
+  .crit-counter button:active { transform: scale(0.94); }
+
+  .crit-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--ink);
+    min-width: 1.5ch;
+    text-align: center;
+  }
+
   .counter {
     display: flex;
     align-items: center;
@@ -453,6 +506,14 @@ function render() {
           <button class="remove-btn" data-id="${m.id}" aria-label="Remove ${escapeHtml(m.name)}">✕</button>
         </div>
         <div class="tally-row">${renderTally(m.kills)}</div>
+        <div class="crit-row">
+          <span class="crit-label">★ Nat 20s</span>
+          <div class="crit-counter">
+            <button class="crit-minus" data-id="${m.id}" aria-label="Remove one critical hit">−</button>
+            <span class="crit-count">${m.crits || 0}</span>
+            <button class="crit-plus" data-id="${m.id}" aria-label="Add one critical hit">+</button>
+          </div>
+        </div>
       </div>
       <div class="counter">
         <button class="minus" data-id="${m.id}" aria-label="Remove one kill">−</button>
@@ -464,6 +525,8 @@ function render() {
 
   roster.querySelectorAll('.plus').forEach(btn => btn.addEventListener('click', () => changeKills(btn.dataset.id, 1)));
   roster.querySelectorAll('.minus').forEach(btn => btn.addEventListener('click', () => changeKills(btn.dataset.id, -1)));
+  roster.querySelectorAll('.crit-plus').forEach(btn => btn.addEventListener('click', () => changeCrits(btn.dataset.id, 1)));
+  roster.querySelectorAll('.crit-minus').forEach(btn => btn.addEventListener('click', () => changeCrits(btn.dataset.id, -1)));
   roster.querySelectorAll('.remove-btn').forEach(btn => btn.addEventListener('click', () => removeMember(btn.dataset.id)));
   roster.querySelectorAll('.name').forEach(span => {
     span.addEventListener('blur', () => renameMember(span.dataset.id, span.textContent));
@@ -534,6 +597,14 @@ function removeImage(id) {
   render();
 }
 
+function changeCrits(id, delta) {
+  const m = members.find(m => m.id === id);
+  if (!m) return;
+  m.crits = Math.max(0, (m.crits || 0) + delta);
+  saveMembers();
+  render();
+}
+
 function changeKills(id, delta) {
   const m = members.find(m => m.id === id);
   if (!m) return;
@@ -562,7 +633,7 @@ document.getElementById('addForm').addEventListener('submit', e => {
   const input = document.getElementById('nameInput');
   const name = input.value.trim();
   if (!name) return;
-  members.push({ id: uid(), name, kills: 0 });
+  members.push({ id: uid(), name, kills: 0, crits: 0 });
   input.value = '';
   saveMembers();
   render();
